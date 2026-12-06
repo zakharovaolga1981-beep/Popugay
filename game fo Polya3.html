@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Попугай-повторюшка: Новый год</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: linear-gradient(#0b1d3a, #1a3a6b 55%, #2a5298);
+    color: #fff;
+    overflow: hidden; touch-action: manipulation;
+    user-select: none; -webkit-user-select: none;
+    position: relative;
+  }
+
+  /* ---------- Падающий снег ---------- */
+  .snow {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      radial-gradient(#fff 1.5px, transparent 1.5px),
+      radial-gradient(#fff 1px, transparent 1px);
+    background-size: 60px 60px, 100px 100px;
+    background-position: 0 0, 30px 40px;
+    opacity: .55;
+    animation: snowfall 12s linear infinite;
+  }
+  @keyframes snowfall {
+    from { background-position: 0 0, 30px 40px; }
+    to   { background-position: 0 60px, 30px 140px; }
+  }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px 4px; position: relative; z-index: 2;
+  }
+  #parrot {
+    font-size: clamp(40px, 12vw, 62px); position: relative;
+    transition: transform .15s;
+  }
+  #parrot::after {
+    content: '🎅'; position: absolute; top: -10px; left: -14px;
+    font-size: clamp(16px, 5vw, 22px);
+  }
+  #parrot.happy { animation: bounce .5s; }
+  @keyframes bounce {
+    0%,100% { transform: translateY(0) rotate(0); }
+    50% { transform: translateY(-14px) rotate(-8deg); }
+  }
+  .hud-main { flex: 1; min-width: 0; }
+  #bubble {
+    background: #fff8e1; border-radius: 18px; padding: 8px 14px;
+    color: #7a1f1f; border: 3px solid #e7b416;
+    font-weight: 800; font-size: clamp(22px, 7vw, 34px);
+    letter-spacing: 1px; text-align: center;
+    box-shadow: 0 4px 0 rgba(0,0,0,.25); cursor: pointer;
+  }
+  #score {
+    font-size: 12px; font-weight: 700;
+    opacity: .85; text-align: right; margin-top: 4px;
+    color: #ffe08a;
+  }
+
+  /* ---------- Прогресс ---------- */
+  #progressWrap {
+    margin: 0 14px 6px; height: 16px;
+    background: rgba(255,255,255,.15);
+    border-radius: 10px; overflow: hidden;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,.4);
+    position: relative; z-index: 2;
+  }
+  #progressBar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #ffd54f, #ff6f61);
+    border-radius: 10px; transition: width .35s ease;
+  }
+
+  /* ---------- Поле ---------- */
+  #game {
+    flex: 1; position: relative; margin: 0 10px 8px;
+    border-radius: 20px;
+    background: rgba(255,255,255,.08);
+    border: 2px dashed rgba(255,255,255,.25);
+    overflow: hidden; z-index: 2;
+  }
+  .obj {
+    position: absolute; background: none; border: 0; padding: 6px;
+    font-size: clamp(38px, 13vw, 60px); line-height: 1; cursor: pointer;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,.5));
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  .obj.pop { animation: pop .3s forwards; }
+  @keyframes pop { to { transform: scale(1.7); opacity: 0; } }
+  .obj.shake { animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  .obj.hint::after {
+    content: ''; position: absolute; inset: -8px; border-radius: 50%;
+    border: 4px dashed #ffd54f;
+    animation: ring 1s ease-in-out infinite;
+  }
+  @keyframes ring {
+    0%,100% { transform: scale(.92); opacity: .55; }
+    50% { transform: scale(1.08); opacity: 1; }
+  }
+
+  /* ---------- Словарь ---------- */
+  #collection {
+    display: flex; gap: 6px; overflow-x: auto;
+    padding: 0 10px 10px; min-height: 44px;
+    position: relative; z-index: 2;
+  }
+  .chip {
+    flex: 0 0 auto;
+    background: #fff8e1; color: #7a1f1f;
+    border-radius: 12px; padding: 6px 10px;
+    font-size: 14px; font-weight: 700;
+    box-shadow: 0 2px 0 rgba(0,0,0,.25);
+    animation: chipIn .3s ease;
+  }
+  @keyframes chipIn { from { transform: scale(.5); opacity: 0; } }
+
+  /* ---------- Оверлеи ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 14px; padding: 24px; text-align: center;
+    background: linear-gradient(#0b1d3a, #1a3a6b);
+    color: #fff;
+  }
+  .overlay[hidden] { display: none; }
+  .overlay h2 { margin: 0; font-size: clamp(22px, 7vw, 30px); color: #ffe08a; }
+  .big-emoji { font-size: clamp(60px, 22vw, 96px); line-height: 1; }
+
+  .steps { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .step {
+    background: #fff8e1; color: #7a1f1f;
+    border-radius: 18px; padding: 12px 14px; width: 96px;
+    box-shadow: 0 4px 0 rgba(0,0,0,.3);
+  }
+  .step .n {
+    display: inline-block; background: #d32f2f; color: #fff;
+    width: 22px; height: 22px; line-height: 22px; border-radius: 50%;
+    font-size: 13px; font-weight: 800; margin-bottom: 6px;
+  }
+  .step .icon { font-size: 34px; line-height: 1; }
+  .step .cap { font-size: 12px; font-weight: 700; margin-top: 4px; opacity: .8; }
+
+  .btn {
+    border: 0; cursor: pointer; font-family: inherit;
+    background: #d32f2f; color: #fff; font-weight: 800;
+    font-size: clamp(18px, 5.5vw, 22px);
+    padding: 14px 34px; border-radius: 999px;
+    box-shadow: 0 6px 0 #7a1f1f; transition: transform .08s;
+  }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #7a1f1f; }
+
+  #garden {
+    font-size: 34px; line-height: 1.2; max-width: 320px;
+  }
+  #rewardParrot {
+    font-size: 84px; position: relative; display: inline-block;
+  }
+  #rewardParrot .crown {
+    position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+    font-size: 34px; animation: float 2s ease-in-out infinite;
+  }
+  #rewardGift { font-size: 60px; animation: float 2s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+  <div class="snow"></div>
+
+  <!-- ===== Игровой экран ===== -->
+  <div id="hud">
+    <div id="parrot">🦜</div>
+    <div class="hud-main">
+      <div id="bubble"><span id="word">...</span></div>
+      <div id="score">🎁 Слова: 0 / 10</div>
+    </div>
+  </div>
+
+  <div id="progressWrap"><div id="progressBar"></div></div>
+
+  <div id="game"></div>
+  <div id="collection"></div>
+
+  <!-- ===== Стартовый экран ===== -->
+  <div class="overlay" id="startScreen">
+    <div class="big-emoji">🦜🎄</div>
+    <h2>Помоги мне к Новому году!</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="n">1</div>
+        <div class="icon">🔊</div>
+        <div class="cap">Я говорю слово</div>
+      </div>
+      <div class="step">
+        <div class="n">2</div>
+        <div class="icon">👆</div>
+        <div class="cap">Ты находишь картинку</div>
+      </div>
+      <div class="step">
+        <div class="n">3</div>
+        <div class="icon">🎁</div>
+        <div class="cap">10 слов → Санта с подарком</div>
+      </div>
+    </div>
+    <button class="btn" id="startBtn">Играть ▶</button>
+  </div>
+
+  <!-- ===== Экран награды ===== -->
+  <div class="overlay" id="rewardScreen" hidden>
+    <div id="rewardParrot">🦜<span class="crown">👑</span></div>
+    <h2>Санта пришёл с подарком!</h2>
+    <div id="rewardGift">🎅🎁</div>
+    <div id="garden"></div>
+    <button class="btn" id="againBtn">Играть ещё ▶</button>
+  </div>
+
+<script>
+/* ====================== НАСТРОЙКИ ====================== */
+const GOAL = 10;
+const AUTO_HINT = 3;
+
+const WORDS = [
+  { en: 'SANTA',    emoji: '🎅' },
+  { en: 'TREE',     emoji: '🎄' },
+  { en: 'STAR',     emoji: '⭐' },
+  { en: 'GIFT',     emoji: '🎁' },
+  { en: 'SNOW',     emoji: '❄️' },
+  { en: 'BELL',     emoji: '🔔' },
+  { en: 'SLED',     emoji: '🛷' },
+  { en: 'SNOWMAN',  emoji: '⛄' },
+  { en: 'CANDY',    emoji: '🍬' },
+  { en: 'FIRE',     emoji: '🎆' },
+  { en: 'REINDEER', emoji: '🦌' },
+  { en: 'HEART',    emoji: '💖' },
+  { en: 'CAKE',     emoji: '🎂' },
+  { en: 'LIGHT',    emoji: '🕯️' },
+  { en: 'MILK',     emoji: '🥛' },
+  { en: 'SOCK',     emoji: '🧦' }
+];
+
+/* ====================== ЭЛЕМЕНТЫ ====================== */
+const gameEl       = document.getElementById('game');
+const wordEl       = document.getElementById('word');
+const scoreEl      = document.getElementById('score');
+const parrotEl     = document.getElementById('parrot');
+const collectionEl = document.getElementById('collection');
+const progressBar  = document.getElementById('progressBar');
+const startScreen  = document.getElementById('startScreen');
+const rewardScreen = document.getElementById('rewardScreen');
+const gardenEl     = document.getElementById('garden');
+
+/* ====================== СОСТОЯНИЕ ====================== */
+let learned = 0;
+let round = 0;
+let remaining = [];
+let target = null;
+let locked = false;
+let hintTimer = null;
+
+/* ====================== УТИЛИТЫ ====================== */
+const shuffle = a => a.sort(() => Math.random() - 0.5);
+
+function speak(text) {
+  if (!('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.toLowerCase());
+    u.lang = 'en-US'; u.rate = 0.85; u.pitch = 1.2;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+let audioCtx;
+function chime(freq = 880, dur = 0.15) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start();
+    o.stop(audioCtx.currentTime + dur);
+  } catch (e) {}
+}
+
+function updateProgress() {
+  const pct = Math.min(100, (learned / GOAL) * 100);
+  progressBar.style.width = pct + '%';
+  scoreEl.textContent = '🎁 Слова: ' + learned + ' / ' + GOAL;
+}
+
+/* ====================== ПОЛЕ ====================== */
+function spawnField() {
+  clearTimeout(hintTimer);
+  gameEl.innerHTML = '';
+  const picks = shuffle([...WORDS]).slice(0, 5);
+  remaining = picks;
+  const placed = [];
+
+  picks.forEach(w => {
+    const el = document.createElement('button');
+    el.className = 'obj';
+    el.textContent = w.emoji;
+    el.dataset.en = w.en;
+
+    let left, top, ok, tries = 0;
+    do {
+      left = 4 + Math.random() * 72;
+      top  = 8 + Math.random() * 64;
+      ok = placed.every(p => Math.hypot(p.left - left, p.top - top) > 22);
+      tries++;
+    } while (!ok && tries < 60);
+
+    placed.push({ left, top });
+    el.style.left = left + '%';
+    el.style.top  = top + '%';
+    el.style.animationDelay = (Math.random() * 2) + 's';
+    el.addEventListener('pointerdown', onTap);
+    gameEl.appendChild(el);
+  });
+
+  nextTarget();
+}
+
+function nextTarget() {
+  target = remaining[Math.floor(Math.random() * remaining.length)];
+  wordEl.textContent = target.en;
+  speak(target.en);
+  scheduleHint();
+}
+
+/* ====================== ПОДСКАЗКА ====================== */
+function scheduleHint() {
+  clearTimeout(hintTimer);
+  document.querySelectorAll('.obj.hint').forEach(e => e.classList.remove('hint'));
+  const delay = round < AUTO_HINT ? 1500 : 6000;
+  hintTimer = setTimeout(showHint, delay);
+}
+
+function showHint() {
+  const el = [...document.querySelectorAll('.obj')]
+    .find(e => e.dataset.en === target.en);
+  if (el) el.classList.add('hint');
+}
+
+/* ====================== КЛИК ====================== */
+function addChip(w) {
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  chip.textContent = w.emoji + ' ' + w.en;
+  collectionEl.prepend(chip);
+}
+
+function onTap(e) {
+  if (locked) return;
+  const el = e.currentTarget;
+  clearTimeout(hintTimer);
+  el.classList.remove('hint');
+
+  if (el.dataset.en === target.en) {
+    locked = true;
+    el.classList.add('pop');
+    el.disabled = true;
+    setTimeout(() => el.remove(), 300);
+
+    remaining = remaining.filter(w => w.en !== target.en);
+    learned++;
+    round++;
+    updateProgress();
+    addChip(target);
+    chime(880);
+
+    parrotEl.classList.add('happy');
+    setTimeout(() => parrotEl.classList.remove('happy'), 500);
+    wordEl.textContent = '✅ ' + target.en;
+
+    setTimeout(() => {
+      locked = false;
+      if (learned >= GOAL) {
+        showReward();
+      } else if (remaining.length === 0) {
+        spawnField();
+      } else {
+        nextTarget();
+      }
+    }, 700);
+
+  } else {
+    el.classList.add('shake');
+    setTimeout(() => el.classList.remove('shake'), 300);
+    speak(target.en);
+    scheduleHint();
+  }
+}
+
+document.getElementById('bubble').addEventListener('pointerdown', () => {
+  if (target) speak(target.en);
+});
+
+/* ====================== НАГРАДА ====================== */
+function showReward() {
+  const chips = [...collectionEl.querySelectorAll('.chip')];
+  gardenEl.textContent = chips.slice(0, 10)
+    .map(c => c.textContent.split(' ')[0])
+    .join(' ');
+  rewardScreen.hidden = false;
+  chime(660);
+  setTimeout(() => chime(880), 180);
+  setTimeout(() => chime(1100), 360);
+  speak('Merry Christmas!');
+}
+
+/* ====================== СТАРТ / РЕСТАРТ ====================== */
+function startGame() {
+  learned = 0;
+  round = 0;
+  locked = false;
+  updateProgress();
+  startScreen.hidden = true;
+  rewardScreen.hidden = true;
+  spawnField();
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('againBtn').addEventListener('click', startGame);
+
+updateProgress();
+</script>
+</body>
+</html>
